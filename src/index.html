@@ -73,6 +73,10 @@ thead th { background: var(--surface); position: sticky; top: 0; font-weight: 60
 thead th.sorted { color: var(--primary-text); }
 thead th .ord { font-size: 10px; margin-left: 2px; }
 tbody tr:hover { background: var(--surface); }
+/* keep the Order column visible while the table scrolls horizontally */
+#tableView td:last-child, #tableView th:last-child { position: sticky; right: 0; background: var(--bg); border-left: 1px solid var(--border); z-index: 1; }
+#tableView thead th:last-child { background: var(--surface); z-index: 2; }
+#tableView tbody tr:hover td:last-child { background: var(--surface); }
 td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 td.dim { color: var(--muted); }
 .sub { color: var(--muted); font-size: 12px; }
@@ -86,6 +90,15 @@ td.dim { color: var(--muted); }
 .bell { background: none; border: 0; cursor: pointer; color: var(--off); padding: 2px 4px; line-height: 0; }
 .bell svg { width: 16px; height: 16px; }
 .bell:hover, .bell.on { color: var(--primary-text); }
+a.btn { text-decoration: none; color: var(--text); display: inline-block; }
+.btn.order { border-color: var(--primary); color: var(--primary-text); }
+.btn.order:hover { background: var(--primary); color: #fff; }
+.order-menu summary { list-style: none; }
+.order-menu summary::-webkit-details-marker { display: none; }
+.order-menu[open] summary { background: var(--primary); color: #fff; }
+.order-menu .menu { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.order-menu .menu a { font: 12px/1.6 var(--mono); text-decoration: none; padding: 0 6px; border-radius: 3px; border: 1px solid var(--border); }
+.order-menu .menu a:hover { border-color: var(--primary); }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 12px; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
@@ -342,7 +355,7 @@ function expand(d) {
     let sto = d.storage[r.s] || {};
     if (!sto.totalGb && sys) { sto = { ...sys, raid: sys.raid }; sys = null; } // system disks only
     out.push({
-      id: r.id, plan: r.p, srv, mem, sto, sys, a: r.a, pr: r.pr || {}, su: r.su || {}, ls: r.ls || {}, fs: r.fs,
+      id: r.id, plan: r.p, srv, mem, sto, sys, a: r.a, o: r.o, pr: r.pr || {}, su: r.su || {}, ls: r.ls || {}, fs: r.fs,
       tb: (sto.totalGb || 0) / 1000,
       text: `${srv.name} ${srv.cpu} ${r.p} ${RANGE_LABEL[srv.range] || ""} ${sto.label} ${mem.gb}gb`.toLowerCase(),
     });
@@ -434,6 +447,7 @@ const COLS = [
   { k: "stock", t: "Stock", v: (r) => r._stockN ?? 0 },
   { k: "seen", t: "Last in stock", v: (r) => r._seen ?? 0 },
   { k: "w", t: "", nosort: 1 },
+  { k: "order", t: "Order", nosort: 1, title: "Opens OVHcloud's order summary for this exact config, datacenter and commitment" },
 ];
 
 function parseSort() {
@@ -454,6 +468,62 @@ function fmtAgo(ts) {
   if (s < 86400 * 2) return Math.round(s / 3600) + " h ago";
   return Math.round(s / 86400) + " d ago";
 }
+// ------------------------------------------------------------------ order links
+// OVH "express order": <base>#/express/review?products=<JSURL(products)>, the same link
+// OVH's own configurator generates. Plain links, no affiliate/referral parameters.
+function jsurl(v) {
+  if (v === null || v === undefined) return "~null";
+  if (v === true) return "~true";
+  if (v === false) return "~false";
+  if (typeof v === "number") return "~" + String(v);
+  if (typeof v === "string") {
+    return "~'" + v.replace(/[^\w.-]/g, (c) => {
+      if (c === " ") return "+";
+      if (c === "$") return "!";
+      const n = c.charCodeAt(0);
+      return n < 256 ? "*" + n.toString(16).padStart(2, "0") : "**" + n.toString(16).padStart(4, "0");
+    });
+  }
+  if (Array.isArray(v)) return "~(" + (v.map(jsurl).join("") || "~") + ")";
+  return "~(" + Object.entries(v).map(([k, x]) => jsurl(k).slice(2) + jsurl(x)).join("~") + ")";
+}
+const ORDER_BASE = { PLN: "https://order.eu.ovhcloud.com/pl/express/", EUR: "https://order.eu.ovhcloud.com/en-ie/express/" };
+const ORDER_MODE = [["default", "P1M"], ["upfront12", "P12M"], ["upfront24", "P24M"]];
+const CANADA_DCS = ["bhs", "ca-east-tor-a"];
+function orderUrl(r, dc) {
+  const o = r.srv.ord;
+  if (!o || !o.pid || !r.o || !ORDER_BASE[prefs.cur]) return null;
+  const [pricingMode, duration] = ORDER_MODE[prefs.mode] || ORDER_MODE[0];
+  const regs = o.regs || [];
+  const region = regs.length <= 1 ? regs[0] || "europe"
+    : CANADA_DCS.includes(dc) && regs.includes("canada") ? "canada"
+    : regs.includes("europe") ? "europe" : regs[0];
+  const opt = (planCode) => ({ planCode, duration, pricingMode, quantity: 1 });
+  const products = [{
+    productId: o.pid, planCode: r.plan, duration, pricingMode, quantity: 1,
+    configuration: [{ label: "dedicated_datacenter", value: dc }, { label: "dedicated_os", value: o.os }, { label: "region", value: region }],
+    option: [...r.o, ...(o.opts || [])].map(opt),
+  }];
+  return ORDER_BASE[prefs.cur] + "#/express/review?products=" + jsurl(products);
+}
+function orderCell(r, selIdx) {
+  if (!r.o || !r.srv.ord?.pid) return '<span class="dim">—</span>';
+  const rank = { h: 0, l: 1, "7": 2 };
+  const idx = [];
+  for (let i = 0; i < r.a.length; i++) if (IN_STOCK.includes(r.a[i]) && (!selIdx || selIdx.includes(i))) idx.push(i);
+  if (!idx.length) return '<span class="dim" title="Not in stock in the selected datacenters">—</span>';
+  idx.sort((x, y) => rank[r.a[x]] - rank[r.a[y]]);
+  const link = (i, cls, text) => {
+    const dc = DATA.datacenters[i];
+    return `<a class="${cls}" href="${esc(orderUrl(r, dc))}" target="_blank" rel="noopener noreferrer" title="Order in ${esc(DC_LABEL[dc] || dc)} (${AV_TEXT[r.a[i]]})">${text}</a>`;
+  };
+  if (idx.length === 1) return link(idx[0], "btn small order", `Order <span class="sub">${esc(DC_SHORT(DATA.datacenters[idx[0]]).toUpperCase())}</span>`);
+  return `<details class="order-menu"><summary class="btn small order">Order ▾</summary><div class="menu">${idx.map((i) => {
+    const c = r.a[i];
+    return link(i, "dc " + (c === "h" ? "h" : c === "l" ? "l" : "s7"), esc(DC_SHORT(DATA.datacenters[i]).toUpperCase()));
+  }).join("")}</div></details>`;
+}
+
 function fmtBw(m) { return !m ? "—" : m >= 1000 ? +(m / 1000).toFixed(1) + "G" : m + "M"; }
 function fmtTb(gb) { return gb >= 1000 ? +(gb / 1000).toFixed(2) + " TB" : gb + " GB"; }
 
@@ -484,7 +554,7 @@ function render() {
         g._rams.add(r.mem.gb);
         g._maxTb = Math.max(g._maxTb, r.tb); g._minTb = Math.min(g._minTb, r.tb);
         const p = priceOf(r), pm = priceOf(g._min);
-        if (p !== null && (pm === null || p < pm)) { g._min = r; g.pr = r.pr; g.su = r.su; g.mem = r.mem; g.sto = r.sto; g.tb = r.tb; g.id = r.id; }
+        if (p !== null && (pm === null || p < pm)) { g._min = r; g.pr = r.pr; g.su = r.su; g.mem = r.mem; g.sto = r.sto; g.tb = r.tb; g.id = r.id; g.o = r.o; }
         for (let i = 0; i < r.a.length; i++) {
           const order = "hl7u?-";
           if (order.indexOf(r.a[i]) < order.indexOf(g._a[i])) g._a[i] = r.a[i];
@@ -564,6 +634,7 @@ function render() {
       <td><div class="dcs">${dcs.join("")}</div></td>
       <td>${seenTxt}</td>
       <td><button class="bell ${isWatched ? "on" : ""}" data-watch="${esc(grouped ? "plan:" + r.plan : "id:" + r.id)}" title="${isWatched ? "Watched (manage in Alerts)" : "Alert me when this is in stock"}" aria-label="Watch">${isWatched ? BELL_ON : BELL_OFF}</button></td>
+      <td>${orderCell(grouped ? r._min : r, selIdx)}</td>
     </tr>`;
   }).join("") : `<tr><td colspan="${COLS.length}" class="empty">Nothing matches these filters.</td></tr>`;
 
@@ -952,6 +1023,11 @@ function wire() {
     try { if (await loadData(false)) { render(); evaluateWatches(); } updateTimes(); } catch {}
   });
   setInterval(updateTimes, 60_000);
+  // only one datacenter picker open at a time
+  document.addEventListener("toggle", (e) => {
+    if (e.target.open && e.target.classList?.contains("order-menu"))
+      document.querySelectorAll("details.order-menu[open]").forEach((d) => { if (d !== e.target) d.open = false; });
+  }, true);
 }
 
 (async function init() {

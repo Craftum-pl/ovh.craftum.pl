@@ -159,10 +159,10 @@ async function main() {
   // per-currency lookup maps; plans/products/addons merged across catalogs
   const cat = {};
   const taxRates = {};
-  for (const [cur, , d] of catalogs) {
-    const c = (cat[cur] ??= { plans: new Map(), products: new Map(), addons: new Map() });
+  for (const [cur, catName, d] of catalogs) {
+    const c = (cat[cur] ??= { plans: new Map(), products: new Map(), addons: new Map(), planCat: new Map() });
     taxRates[cur] = d.locale?.taxRate ?? null;
-    for (const p of d.plans) if (!c.plans.has(p.planCode)) c.plans.set(p.planCode, p);
+    for (const p of d.plans) if (!c.plans.has(p.planCode)) { c.plans.set(p.planCode, p); c.planCat.set(p.planCode, catName); }
     for (const p of d.products) if (!c.products.has(p.name)) c.products.set(p.name, p);
     for (const a of d.addons) if (!c.addons.has(a.planCode)) c.addons.set(a.planCode, a);
   }
@@ -234,6 +234,16 @@ async function main() {
         pbw: vrAddons?.default ? vrLevel(vrAddons.default) : null,
         pbwMax: vrAll.length ? Math.max(...vrAll) : null,
         year: year ? +year : null,
+        // express order link data: catalog (= order productId), OS placeholder, regions,
+        // and default values for mandatory option families other than RAM/storage
+        ord: {
+          pid: ref.planCat.get(r.planCode),
+          os: plan.configurations?.find((x) => x.name === "dedicated_os")?.values?.[0] || "none_64.en",
+          regs: plan.configurations?.find((x) => x.name === "region")?.values || [],
+          opts: (plan.addonFamilies || [])
+            .filter((f) => f.mandatory && !["memory", "storage", "system-storage"].includes(f.name) && f.default)
+            .map((f) => f.default),
+        },
       };
     }
     if (!memory[r.memory]) memory[r.memory] = memoryInfo(r.memory, ref.products);
@@ -243,6 +253,7 @@ async function main() {
     // prices: plan + memory + storage + system storage, for every currency & commitment
     const price = {};
     const setup = {};
+    let orderOpts = null; // resolved RAM/storage addon plan codes, for the order link
     for (const cur of currencies) {
       const c = cat[cur];
       const p = c.plans.get(r.planCode);
@@ -263,8 +274,10 @@ async function main() {
         const addon = a && c.addons.get(a);
         if (!addon) { missing = true; break; }
         parts.push(addon.pricings);
+        (parts.codes ??= []).push(a);
       }
       if (missing) continue;
+      orderOpts ??= parts.codes || [];
       price[cur] = MODES.map((mode) => {
         let sum = 0;
         for (const pr of parts) {
@@ -281,7 +294,7 @@ async function main() {
     const a = Array(datacenters.length).fill("-");
     for (const d of r.datacenters) a[dcIndex.get(d.datacenter)] = AV[d.availability] ?? "?";
 
-    rows.push({ id: r.fqn, p: r.planCode, m: r.memory, s: r.storage, ss: r.systemStorage || undefined, a: a.join(""), pr: price, su: setup });
+    rows.push({ id: r.fqn, p: r.planCode, m: r.memory, s: r.storage, ss: r.systemStorage || undefined, a: a.join(""), pr: price, su: setup, o: orderOpts || undefined });
   }
 
   // ---------------------------------------------------------------- history
