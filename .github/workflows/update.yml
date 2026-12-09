@@ -33,8 +33,14 @@ jobs:
         env:
           PREV_DATA_URL: ${{ vars.SITE_URL || 'https://ovh.craftum.pl' }}/data.json
 
+      # Upload + activate a new Worker version only. Routes/custom domain are
+      # not touched (set up once with `wrangler deploy`), so the token needs
+      # nothing beyond Account > Workers Scripts: Edit.
       - name: Deploy to Cloudflare Workers (static assets)
-        run: npx --yes wrangler@4.172.1 deploy
+        run: |
+          TAG="gh-${{ github.run_id }}-${{ github.run_attempt }}"
+          npx --yes wrangler@4.172.1 versions upload --tag "$TAG"
+          npx --yes wrangler@4.172.1 versions deploy --version-tag "$TAG" --yes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
