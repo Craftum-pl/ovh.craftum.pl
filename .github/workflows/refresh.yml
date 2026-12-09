@@ -1,14 +1,14 @@
-name: update
+name: refresh
 
 on:
   schedule:
-    - cron: "*/6 * * * *" # every 5 min (GitHub minimum); scheduled runs may be delayed
+    - cron: "*/6 * * * *" # every 6 min; scheduled runs may be delayed
   workflow_dispatch:
   push:
     branches: [main]
 
 concurrency:
-  group: update
+  group: refresh
   cancel-in-progress: false
 
 permissions:
@@ -46,6 +46,6 @@ jobs:
 
       - name: Keepalive
         if: github.event_name == 'schedule'
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable"
         env:
           GH_TOKEN: ${{ github.token }}
