@@ -18,7 +18,7 @@ permissions:
 jobs:
   build-deploy:
     # never run in forks (and never on pull requests: there is no pull_request trigger)
-    if: github.repository == 'artur9010/ovh.craftum.pl'
+    if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
