@@ -93,6 +93,8 @@ td.dim { color: var(--muted); }
 a.btn { text-decoration: none; color: var(--text); display: inline-block; }
 .btn.order { border-color: var(--primary); color: var(--primary-text); }
 .btn.order:hover { background: var(--primary); color: #fff; }
+.acts { display: flex; gap: 6px; align-items: flex-start; }
+.acts .bell { padding-top: 4px; }
 .order-menu summary { list-style: none; }
 .order-menu summary::-webkit-details-marker { display: none; }
 .order-menu[open] summary { background: var(--primary); color: #fff; }
@@ -446,8 +448,7 @@ const COLS = [
   { k: "ppg", t: "/GB", num: 1, v: (r) => { const p = priceOf(r); return p && r.mem.gb ? p / r.mem.gb : null; }, title: "Price per GB RAM" },
   { k: "stock", t: "Stock", v: (r) => r._stockN ?? 0 },
   { k: "seen", t: "Last in stock", v: (r) => r._seen ?? 0 },
-  { k: "w", t: "", nosort: 1 },
-  { k: "order", t: "Order", nosort: 1, title: "Opens OVHcloud's order summary for this exact config, datacenter and commitment" },
+  { k: "order", t: "", nosort: 1, title: "Stock alert / order on OVHcloud (exact config, datacenter and commitment)" },
 ];
 
 function parseSort() {
@@ -517,7 +518,7 @@ function orderCell(r, selIdx) {
     const dc = DATA.datacenters[i];
     return `<a class="${cls}" href="${esc(orderUrl(r, dc))}" target="_blank" rel="noopener noreferrer" title="Order in ${esc(DC_LABEL[dc] || dc)} (${AV_TEXT[r.a[i]]})">${text}</a>`;
   };
-  if (idx.length === 1) return link(idx[0], "btn small order", `Order <span class="sub">${esc(DC_SHORT(DATA.datacenters[idx[0]]).toUpperCase())}</span>`);
+  if (idx.length === 1) return link(idx[0], "btn small order", "Order");
   return `<details class="order-menu"><summary class="btn small order">Order ▾</summary><div class="menu">${idx.map((i) => {
     const c = r.a[i];
     return link(i, "dc " + (c === "h" ? "h" : c === "l" ? "l" : "s7"), esc(DC_SHORT(DATA.datacenters[i]).toUpperCase()));
@@ -633,8 +634,7 @@ function render() {
       <td class="num dim">${p !== null && r.mem.gb ? fmtMoney(p / r.mem.gb) : "—"}</td>
       <td><div class="dcs">${dcs.join("")}</div></td>
       <td>${seenTxt}</td>
-      <td><button class="bell ${isWatched ? "on" : ""}" data-watch="${esc(grouped ? "plan:" + r.plan : "id:" + r.id)}" title="${isWatched ? "Watched (manage in Alerts)" : "Alert me when this is in stock"}" aria-label="Watch">${isWatched ? BELL_ON : BELL_OFF}</button></td>
-      <td>${orderCell(grouped ? r._min : r, selIdx)}</td>
+      <td><div class="acts"><button class="bell ${isWatched ? "on" : ""}" data-watch="${esc(grouped ? "plan:" + r.plan : "id:" + r.id)}" title="${isWatched ? "Watched (manage in Alerts)" : "Alert me when this is in stock"}" aria-label="Watch">${isWatched ? BELL_ON : BELL_OFF}</button>${orderCell(grouped ? r._min : r, selIdx)}</div></td>
     </tr>`;
   }).join("") : `<tr><td colspan="${COLS.length}" class="empty">Nothing matches these filters.</td></tr>`;
 
