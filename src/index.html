@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>OVH Server Stock</title>
+<meta name="description" content="OVHcloud dedicated server stock and prices per datacenter, refreshed every 15 minutes. Sortable, filterable, with in-browser stock alerts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='14' height='5' rx='1' fill='%233b82f6'/%3E%3Crect x='1' y='9' width='14' height='5' rx='1' fill='%233b82f6'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1c2330;
+  --border: #2a3240;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --primary: #3b82f6;
+  --primary-dim: #1e3a6b;
+  --primary-text: #93c5fd;
+  --ok: #3fb950;
+  --low: #d29922;
+  --slow: #db6d28;
+  --off: #484f58;
+  --danger: #f85149;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--primary-text); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+header h1 a { color: var(--text); text-decoration: none; }
+header .meta { color: var(--muted); font-size: 12px; }
+header .spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 4px 10px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.btn:hover { border-color: var(--primary); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+.btn.small { padding: 2px 8px; font-size: 12px; }
+.count-pill { background: var(--primary-dim); color: var(--primary-text); border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+
+.layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: calc(100vh - 52px); }
+aside { border-right: 1px solid var(--border); padding: 12px 16px 24px; background: var(--surface); }
+aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
+aside h3:first-child { margin-top: 0; }
+.field { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.field:focus { border-color: var(--primary); outline: none; }
+.range-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.range-pair label { font-size: 12px; color: var(--muted); display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { border: 1px solid var(--border); border-radius: 12px; padding: 2px 9px; cursor: pointer; font-size: 12px; background: var(--bg); color: var(--muted); user-select: none; }
+.chip[aria-pressed="true"] { background: var(--primary-dim); border-color: var(--primary); color: var(--primary-text); }
+.check { display: flex; gap: 6px; align-items: center; margin: 4px 0; cursor: pointer; }
+.check input { accent-color: var(--primary); }
+.side-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+
+main { padding: 12px 16px 40px; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.toolbar .info { color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+thead th { background: var(--surface); position: sticky; top: 0; font-weight: 600; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+thead th.sorted { color: var(--primary-text); }
+thead th .ord { font-size: 10px; margin-left: 2px; }
+tbody tr:hover { background: var(--surface); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.dim { color: var(--muted); }
+.sub { color: var(--muted); font-size: 12px; }
+.range-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+.dcs { display: flex; gap: 3px; flex-wrap: wrap; min-width: 230px; max-width: 330px; white-space: normal; }
+.dc { font: 11px/1 var(--mono); padding: 3px 4px; border-radius: 3px; border: 1px solid var(--off); color: var(--off); text-transform: uppercase; }
+.dc.h { border-color: var(--ok); color: var(--ok); }
+.dc.l { border-color: var(--low); color: var(--low); }
+.dc.s7 { border-color: var(--slow); color: var(--slow); }
+.dc.sel { background: var(--surface-2); }
+.bell { background: none; border: 0; cursor: pointer; color: var(--off); padding: 2px 4px; line-height: 0; }
+.bell svg { width: 16px; height: 16px; }
+.bell:hover, .bell.on { color: var(--primary-text); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 12px; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+
+/* watches dashboard */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.panel h2 { font-size: 15px; margin: 0 0 8px; }
+.panel p { margin: 6px 0; color: var(--muted); }
+.row-flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.status { font-weight: 600; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--danger); }
+.status.warn { color: var(--low); }
+.watch-name { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; width: 100%; min-width: 140px; }
+.watch-name:hover, .watch-name:focus { border-color: var(--border); outline: none; }
+.log { max-height: 260px; overflow: auto; font-size: 12px; }
+.log div { padding: 3px 0; border-bottom: 1px solid var(--border); }
+.toast { position: fixed; right: 16px; bottom: 16px; background: var(--surface-2); border: 1px solid var(--primary); border-radius: 8px; padding: 10px 14px; max-width: 360px; z-index: 20; }
+.hidden { display: none !important; }
+#filtersToggle { display: none; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { border-right: 0; border-bottom: 1px solid var(--border); }
+  aside.collapsed { display: none; }
+  #filtersToggle { display: inline-block; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="#">OVH Server Stock</a></h1>
+  <span class="meta" id="updated">loading…</span>
+  <span class="spacer"></span>
+  <div class="seg" id="curSeg" role="group" aria-label="Currency"></div>
+  <div class="seg" id="vatSeg" role="group" aria-label="VAT">
+    <button data-v="net">net</button><button data-v="gross">+VAT</button>
+  </div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Commitment">
+    <button data-v="0" title="Monthly, no commitment">1 mo</button><button data-v="1" title="12 months paid upfront, shown per month">12 mo</button><button data-v="2" title="24 months paid upfront, shown per month">24 mo</button>
+  </div>
+  <button class="btn" id="watchesBtn">Alerts<span class="count-pill" id="watchCount">0</span></button>
+</header>
+
+<div id="tableView" class="layout">
+  <aside id="filters" class="collapsed">
+    <h3>Search</h3>
+    <input class="field" id="f-q" type="search" placeholder="name, CPU, plan code…" autocomplete="off">
+
+    <h3>Stock</h3>
+    <div class="seg" id="f-stock">
+      <button data-v="any">any</button><button data-v="in">in stock</button><button data-v="1h">1h only</button>
+    </div>
+
+    <h3>Datacenters <span class="sub">(stock checked here)</span></h3>
+    <div class="chips" id="f-dc"></div>
+
+    <h3>Range</h3>
+    <div class="chips" id="f-range"></div>
+
+    <h3>Price / month</h3>
+    <div class="range-pair">
+      <label>min<input class="field" id="f-pmin" type="number" min="0" inputmode="decimal"></label>
+      <label>max<input class="field" id="f-pmax" type="number" min="0" inputmode="decimal"></label>
+    </div>
+
+    <h3>CPU</h3>
+    <div class="chips" id="f-brand"></div>
+    <div class="range-pair" style="margin-top:6px">
+      <label>min cores<input class="field" id="f-cmin" type="number" min="0"></label>
+      <label>min threads<input class="field" id="f-tmin" type="number" min="0"></label>
+      <label>min score<input class="field" id="f-scmin" type="number" min="0"></label>
+      <label>min GHz boost<input class="field" id="f-gmin" type="number" min="0" step="0.1"></label>
+    </div>
+
+    <h3>Memory (GB)</h3>
+    <div class="range-pair">
+      <label>min<input class="field" id="f-rmin" type="number" min="0"></label>
+      <label>max<input class="field" id="f-rmax" type="number" min="0"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="f-ecc"> ECC only</label>
+
+    <h3>Storage</h3>
+    <div class="chips" id="f-st"></div>
+    <div class="chips" id="f-raid" style="margin-top:6px"></div>
+    <div class="range-pair" style="margin-top:6px">
+      <label>min total TB<input class="field" id="f-smin" type="number" min="0" step="0.1"></label>
+      <label>max total TB<input class="field" id="f-smax" type="number" min="0" step="0.1"></label>
+    </div>
+
+    <h3>Network</h3>
+    <div class="range-pair">
+      <label>min public (Mbps)<input class="field" id="f-bw" type="number" min="0" step="100"></label>
+      <label>min private (Mbps)<input class="field" id="f-pbw" type="number" min="0" step="1000"></label>
+    </div>
+
+    <h3>View</h3>
+    <label class="check"><input type="checkbox" id="f-group"> Group by server model</label>
+    <label class="check"><input type="checkbox" id="f-priced"> Hide rows without price</label>
+
+    <div class="side-actions">
+      <button class="btn primary" id="watchFilterBtn" title="Get a browser notification when something matching these filters comes into stock">Alert me on these filters</button>
+      <button class="btn" id="resetBtn">Reset filters</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <button class="btn" id="filtersToggle">Filters</button>
+      <span class="info" id="resultInfo"></span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="sub">Click a header to sort, shift+click to add a secondary sort.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"><tr><td class="empty">Loading data…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager"></div>
+    <div class="legend">
+      <span><span class="dc h">waw</span> available within 1h (high stock)</span>
+      <span><span class="dc l">waw</span> 1h (low stock)</span>
+      <span><span class="dc s7">waw</span> 72h</span>
+      <span><span class="dc">waw</span> unavailable</span>
+    </div>
+  </main>
+</div>
+
+<div id="watchView" class="hidden" style="max-width:1100px;margin:0 auto;padding:16px">
+  <div class="row-flex" style="margin-bottom:12px">
+    <button class="btn" id="backBtn">← Back to servers</button>
+  </div>
+
+  <div class="panel">
+    <h2>Notifications</h2>
+    <p>Alerts run in your browser. While this site is open in a tab (a background tab is fine), it checks for new data every few minutes and shows a system notification when something you watch comes into stock. Data refreshes every 15 minutes, so expect up to about 15–30 minutes of lag. Watches are stored only in this browser's local storage. Nothing is sent anywhere.</p>
+    <div class="row-flex" style="margin-top:10px">
+      <span>Permission: <span class="status" id="permStatus">…</span></span>
+      <button class="btn primary" id="permBtn">Enable notifications</button>
+      <button class="btn" id="testBtn">Send test notification</button>
+      <label class="row-flex">Check every
+        <select class="field" id="pollSel" style="width:auto">
+          <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option>
+        </select>
+      </label>
+      <span class="sub" id="pollInfo"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row-flex" style="justify-content:space-between">
+      <h2>Your watches</h2>
+      <div class="row-flex">
+        <button class="btn" id="exportBtn">Export</button>
+        <label class="btn" for="importFile">Import</label>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+      </div>
+    </div>
+    <p>To add a watch, set filters and click <b>Alert me on these filters</b>, or click the bell next to any server.</p>
+    <div class="table-wrap" style="margin-top:8px">
+      <table>
+        <thead><tr><th style="cursor:default">On</th><th style="cursor:default">Name</th><th style="cursor:default">Watching</th><th style="cursor:default" class="num">In stock now</th><th style="cursor:default">Last alert</th><th style="cursor:default"></th></tr></thead>
+        <tbody id="watchBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row-flex" style="justify-content:space-between">
+      <h2>Alert history</h2>
+      <button class="btn small" id="clearLogBtn">Clear</button>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ constants
+const RANGE_LABEL = { kimsufi: "Kimsufi", soyoustart: "So you Start", rise: "Rise", advance: "Advance", scale: "Scale", hgr: "High Grade", game: "Game", other: "Other" };
+const RANGE_ORDER = ["kimsufi", "soyoustart", "rise", "advance", "game", "scale", "hgr", "other"];
+const DC_LABEL = { bhs: "Beauharnois (CA)", gra: "Gravelines (FR)", rbx: "Roubaix (FR)", sbg: "Strasbourg (FR)", fra: "Frankfurt (DE)", lon: "London (UK)", waw: "Warsaw (PL)", sgp: "Singapore", syd: "Sydney (AU)", ynm: "Mumbai (IN)", "ca-east-tor-a": "Toronto (CA)", "eu-west-par-a": "Paris A", "eu-west-par-b": "Paris B", "eu-west-par-c": "Paris C", "eu-south-mil-a": "Milan A", "eu-south-mil-b": "Milan B", "eu-south-mil-c": "Milan C" };
+const DC_SHORT = (dc) => ({ "ca-east-tor-a": "tor", "eu-west-par-a": "par-a", "eu-west-par-b": "par-b", "eu-west-par-c": "par-c", "eu-south-mil-a": "mil-a", "eu-south-mil-b": "mil-b", "eu-south-mil-c": "mil-c" })[dc] || dc;
+const AV_TEXT = { h: "1h, high stock", l: "1h, low stock", "7": "72h", u: "unavailable", "?": "unknown" };
+const IN_STOCK = "hl7";
+const PAGE = 200;
+const BELL_PATH = '<path d="M8 1.5a4 4 0 0 0-4 4v2.6L2.6 10.6a.5.5 0 0 0 .4.9h10a.5.5 0 0 0 .4-.9L12 8.1V5.5a4 4 0 0 0-4-4ZM6.3 12.8a1.8 1.8 0 0 0 3.4 0Z"/>';
+const BELL_ON = '<svg viewBox="0 0 16 16" fill="currentColor">' + BELL_PATH + '</svg>';
+const BELL_OFF = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">' + BELL_PATH + '</svg>';
+const STORE_KEY = "ovhstock.v1";
+const FILTER_KEYS = ["q", "stock", "dc", "range", "pmin", "pmax", "brand", "cmin", "tmin", "scmin", "gmin", "rmin", "rmax", "ecc", "st", "raid", "smin", "smax", "bw", "pbw", "plan", "id"];
+const VIEW_KEYS = ["group", "priced", "sort", "page"];
+const DEFAULTS = { stock: "in", sort: "price" };
+
+// ------------------------------------------------------------------ state
+let DATA = null;      // raw data.json
+let ROWS = [];        // expanded rows
+let state = {};       // filters + view (mirrors URL)
+let prefs = { cur: "PLN", vat: "net", mode: 0 };
+let store = { watches: [], settings: { poll: 10 }, log: [], seenGen: 0 };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const csv = (v) => (v ? String(v).split(",").filter(Boolean) : []);
+const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
+
+function loadStore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (s && typeof s === "object") store = { ...store, ...s, settings: { ...store.settings, ...(s.settings || {}) } };
+    const p = JSON.parse(localStorage.getItem(STORE_KEY + ".prefs") || "null");
+    if (p) prefs = { ...prefs, ...p };
+  } catch {}
+}
+function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} }
+function savePrefs() { try { localStorage.setItem(STORE_KEY + ".prefs", JSON.stringify(prefs)); } catch {} }
+
+// ------------------------------------------------------------------ URL state
+function readURL() {
+  const sp = new URLSearchParams(location.search);
+  state = { ...DEFAULTS };
+  for (const k of [...FILTER_KEYS, ...VIEW_KEYS]) if (sp.has(k)) state[k] = sp.get(k);
+  for (const k of ["cur", "vat", "mode"]) if (sp.has(k)) prefs[k] = k === "mode" ? +sp.get(k) || 0 : sp.get(k);
+}
+function writeURL() {
+  const sp = new URLSearchParams();
+  for (const k of [...FILTER_KEYS, ...VIEW_KEYS]) {
+    const v = state[k];
+    if (v !== undefined && v !== null && v !== "" && v !== DEFAULTS[k] && !(k === "page" && +v <= 1)) sp.set(k, v);
+  }
+  if (prefs.cur !== "PLN") sp.set("cur", prefs.cur);
+  if (prefs.vat !== "net") sp.set("vat", prefs.vat);
+  if (prefs.mode) sp.set("mode", prefs.mode);
+  const qs = sp.toString();
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+}
+function filterQuery(s = state) {
+  // the subset of state that defines "what matches", used by watches
+  const o = {};
+  for (const k of FILTER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== "") o[k] = s[k];
+  return o;
+}
+
+// ------------------------------------------------------------------ data
+function expand(d) {
+  const out = [];
+  for (const r of d.rows) {
+    const srv = d.servers[r.p] || {};
+    const mem = d.memory[r.m] || {};
+    let sys = r.ss ? d.storage[r.ss] : null;
+    let sto = d.storage[r.s] || {};
+    if (!sto.totalGb && sys) { sto = { ...sys, raid: sys.raid }; sys = null; } // system disks only
+    out.push({
+      id: r.id, plan: r.p, srv, mem, sto, sys, a: r.a, pr: r.pr || {}, su: r.su || {}, ls: r.ls || {}, fs: r.fs,
+      tb: (sto.totalGb || 0) / 1000,
+      text: `${srv.name} ${srv.cpu} ${r.p} ${RANGE_LABEL[srv.range] || ""} ${sto.label} ${mem.gb}gb`.toLowerCase(),
+    });
+  }
+  return out;
+}
+
+function priceOf(r, cur = prefs.cur, mode = prefs.mode) {
+  const p = r.pr[cur]?.[mode];
+  if (p === null || p === undefined) return null;
+  return prefs.vat === "gross" ? p * (1 + (DATA.taxRates[cur] || 0) / 100) : p;
+}
+function setupOf(r) {
+  const p = r.su[prefs.cur]?.[prefs.mode];
+  if (p === null || p === undefined) return null;
+  return prefs.vat === "gross" ? p * (1 + (DATA.taxRates[prefs.cur] || 0) / 100) : p;
+}
+
+// Builds a predicate from a filter query; also used for watches (with independent price prefs)
+function compile(q, pricePrefs = prefs) {
+  const words = (q.q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const dcs = csv(q.dc).map((dc) => DATA.datacenters.indexOf(dc)).filter((i) => i >= 0);
+  const ranges = new Set(csv(q.range)), brands = new Set(csv(q.brand)), st = new Set(csv(q.st)), raid = new Set(csv(q.raid));
+  const plans = new Set(csv(q.plan)), ids = new Set(csv(q.id));
+  const stock = q.stock || "any";
+  const okSet = stock === "1h" ? "hl" : IN_STOCK;
+  const pmin = num(q.pmin), pmax = num(q.pmax), cmin = num(q.cmin), tmin = num(q.tmin), scmin = num(q.scmin), gmin = num(q.gmin);
+  const rmin = num(q.rmin), rmax = num(q.rmax), smin = num(q.smin), smax = num(q.smax), bw = num(q.bw), pbw = num(q.pbw);
+  const ecc = q.ecc === "1";
+  const tax = 1 + (pricePrefs.vat === "gross" ? (DATA.taxRates[pricePrefs.cur] || 0) / 100 : 0);
+  const idxs = dcs.length ? dcs : null;
+
+  // returns indices of datacenters where the row is in stock (respecting dc filter)
+  const stockIdx = (r) => {
+    const res = [];
+    if (idxs) { for (const i of idxs) if (okSet.includes(r.a[i])) res.push(i); }
+    else for (let i = 0; i < r.a.length; i++) if (okSet.includes(r.a[i])) res.push(i);
+    return res;
+  };
+  const test = (r) => {
+    if (ids.size && !ids.has(r.id)) return false;
+    if (plans.size && !plans.has(r.plan)) return false;
+    if (ranges.size && !ranges.has(r.srv.range)) return false;
+    if (brands.size && !brands.has(r.srv.brand)) return false;
+    if (idxs && !idxs.some((i) => r.a[i] !== "-")) return false; // not offered there at all
+    if (stock !== "any" && !stockIdx(r).length) return false;
+    for (const w of words) if (!r.text.includes(w)) return false;
+    if (pmin !== null || pmax !== null) {
+      const p0 = r.pr[pricePrefs.cur]?.[pricePrefs.mode];
+      if (p0 === null || p0 === undefined) return false;
+      const p = p0 * tax;
+      if (pmin !== null && p < pmin) return false;
+      if (pmax !== null && p > pmax) return false;
+    }
+    if (cmin !== null && (r.srv.cores || 0) < cmin) return false;
+    if (tmin !== null && (r.srv.threads || 0) < tmin) return false;
+    if (scmin !== null && (r.srv.score || 0) < scmin) return false;
+    if (gmin !== null && (r.srv.boost || r.srv.ghz || 0) < gmin) return false;
+    if (rmin !== null && (r.mem.gb || 0) < rmin) return false;
+    if (rmax !== null && (r.mem.gb || 0) > rmax) return false;
+    if (ecc && !r.mem.ecc) return false;
+    if (st.size && !(r.sto.types || []).some((t) => st.has(t))) return false;
+    if (raid.size && !raid.has(r.sto.raid)) return false;
+    if (smin !== null && r.tb < smin) return false;
+    if (smax !== null && r.tb > smax) return false;
+    if (bw !== null && (r.srv.bwMax || r.srv.bw || 0) < bw) return false;
+    if (pbw !== null && (r.srv.pbwMax || r.srv.pbw || 0) < pbw) return false;
+    return true;
+  };
+  return { test, stockIdx, idxs };
+}
+
+// ------------------------------------------------------------------ table
+const COLS = [
+  { k: "range", t: "Range", v: (r) => RANGE_ORDER.indexOf(r.srv.range) },
+  { k: "name", t: "Server", v: (r) => r.srv.name },
+  { k: "cpu", t: "CPU", v: (r) => r.srv.cpu },
+  { k: "cores", t: "C/T", num: 1, v: (r) => r.srv.cores * 1000 + r.srv.threads },
+  { k: "ghz", t: "GHz", num: 1, v: (r) => r.srv.boost || r.srv.ghz },
+  { k: "score", t: "Score", num: 1, v: (r) => r.srv.score, title: "OVH CPU benchmark score" },
+  { k: "ram", t: "RAM", num: 1, v: (r) => r.mem.gb },
+  { k: "storage", t: "Storage", v: (r) => r.tb },
+  { k: "bw", t: "Public", num: 1, v: (r) => r.srv.bw, title: "Default public bandwidth (max available option in tooltip)" },
+  { k: "pbw", t: "Private", num: 1, v: (r) => r.srv.pbw, title: "Default private bandwidth / vRack (max available option in tooltip)" },
+  { k: "price", t: "Price/mo", num: 1, v: (r) => priceOf(r) },
+  { k: "setup", t: "Setup", num: 1, v: (r) => setupOf(r) },
+  { k: "ppc", t: "/core", num: 1, v: (r) => { const p = priceOf(r); return p && r.srv.cores ? p / r.srv.cores : null; }, title: "Price per CPU core" },
+  { k: "ppg", t: "/GB", num: 1, v: (r) => { const p = priceOf(r); return p && r.mem.gb ? p / r.mem.gb : null; }, title: "Price per GB RAM" },
+  { k: "stock", t: "Stock", v: (r) => r._stockN ?? 0 },
+  { k: "seen", t: "Last in stock", v: (r) => r._seen ?? 0 },
+  { k: "w", t: "", nosort: 1 },
+];
+
+function parseSort() {
+  return csv(state.sort || "price").map((s) => ({ k: s.replace(/^-/, ""), dir: s.startsWith("-") ? -1 : 1 })).filter((s) => COLS.some((c) => c.k === s.k));
+}
+
+function fmtMoney(v, digits) {
+  if (v === null || v === undefined || isNaN(v)) return "—";
+  const d = digits ?? (v >= 1000 ? 0 : 2);
+  return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+const CUR_SYM = { PLN: "zł", EUR: "€" };
+function fmtAgo(ts) {
+  if (!ts) return "never";
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 90) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400 * 2) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " d ago";
+}
+function fmtBw(m) { return !m ? "—" : m >= 1000 ? +(m / 1000).toFixed(1) + "G" : m + "M"; }
+function fmtTb(gb) { return gb >= 1000 ? +(gb / 1000).toFixed(2) + " TB" : gb + " GB"; }
+
+let filtered = [];
+function render() {
+  if (!DATA) return;
+  const f = compile(filterQuery());
+  const selIdx = f.idxs;
+  let rows = ROWS.filter(f.test);
+  if (state.priced === "1") rows = rows.filter((r) => priceOf(r) !== null);
+  const now = DATA.generatedAt;
+  for (const r of rows) {
+    const idx = f.stockIdx(r);
+    r._stockN = idx.length;
+    let seen = 0;
+    const dcs = selIdx ? selIdx.map((i) => DATA.datacenters[i]) : Object.keys(r.ls);
+    for (const dc of dcs) seen = Math.max(seen, r.ls[dc] || 0);
+    r._seen = seen;
+  }
+
+  if (state.group === "1") {
+    const groups = new Map();
+    for (const r of rows) {
+      const g = groups.get(r.plan);
+      if (!g) groups.set(r.plan, { ...r, _n: 1, _min: r, _rams: new Set([r.mem.gb]), _a: r.a.split(""), _maxTb: r.tb, _minTb: r.tb });
+      else {
+        g._n++;
+        g._rams.add(r.mem.gb);
+        g._maxTb = Math.max(g._maxTb, r.tb); g._minTb = Math.min(g._minTb, r.tb);
+        const p = priceOf(r), pm = priceOf(g._min);
+        if (p !== null && (pm === null || p < pm)) { g._min = r; g.pr = r.pr; g.su = r.su; g.mem = r.mem; g.sto = r.sto; g.tb = r.tb; g.id = r.id; }
+        for (let i = 0; i < r.a.length; i++) {
+          const order = "hl7u?-";
+          if (order.indexOf(r.a[i]) < order.indexOf(g._a[i])) g._a[i] = r.a[i];
+        }
+        g._stockN = Math.max(g._stockN, r._stockN);
+        g._seen = Math.max(g._seen, r._seen);
+      }
+    }
+    rows = [...groups.values()].map((g) => ({ ...g, a: g._a.join("") }));
+  }
+
+  const sorts = parseSort();
+  const colByK = Object.fromEntries(COLS.map((c) => [c.k, c]));
+  const keyed = rows.map((r) => ({ r, keys: sorts.map((s) => colByK[s.k].v(r)) }));
+  keyed.sort((x, y) => {
+    for (let i = 0; i < sorts.length; i++) {
+      const a = x.keys[i], b = y.keys[i];
+      const an = a === null || a === undefined || a === "", bn = b === null || b === undefined || b === "";
+      if (an && bn) continue;
+      if (an) return 1; // nulls last regardless of direction
+      if (bn) return -1;
+      const c = typeof a === "string" ? a.localeCompare(b, "en", { numeric: true }) : a - b;
+      if (c) return c * sorts[i].dir;
+    }
+    return 0;
+  });
+  filtered = keyed.map((k) => k.r);
+
+  // header
+  $("thead").innerHTML = COLS.map((c) => {
+    const si = sorts.findIndex((s) => s.k === c.k);
+    const arrow = si >= 0 ? `<span class="ord">${sorts[si].dir > 0 ? "▲" : "▼"}${sorts.length > 1 ? si + 1 : ""}</span>` : "";
+    return `<th data-k="${c.k}" class="${c.num ? "num" : ""} ${si >= 0 ? "sorted" : ""}" ${c.title ? `title="${esc(c.title)}"` : ""} ${c.nosort ? 'style="cursor:default"' : ""}>${esc(c.t)}${arrow}</th>`;
+  }).join("");
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  let page = Math.min(Math.max(1, +state.page || 1), pages);
+  const slice = filtered.slice((page - 1) * PAGE, page * PAGE);
+  const sym = CUR_SYM[prefs.cur] || prefs.cur;
+  const watchedIds = new Set(store.watches.flatMap((w) => csv(w.query.id)));
+  const watchedPlans = new Set(store.watches.flatMap((w) => (w.query.id ? [] : csv(w.query.plan))));
+  const selSet = new Set(selIdx || []);
+
+  $("tbody").innerHTML = slice.length ? slice.map((r) => {
+    const p = priceOf(r), su = setupOf(r);
+    const dcs = [];
+    for (let i = 0; i < r.a.length; i++) {
+      const c = r.a[i];
+      if (c === "-") continue;
+      const dc = DATA.datacenters[i];
+      const cls = c === "h" ? "h" : c === "l" ? "l" : c === "7" ? "s7" : "";
+      const ls = r.ls[dc];
+      const tip = `${DC_LABEL[dc] || dc}: ${AV_TEXT[c] || c}${!IN_STOCK.includes(c) && ls ? ` (last in stock ${fmtAgo(ls)})` : ""}`;
+      dcs.push(`<span class="dc ${cls} ${selSet.has(i) ? "sel" : ""}" title="${esc(tip)}">${esc(DC_SHORT(dc))}</span>`);
+    }
+    const grouped = state.group === "1";
+    const ramTxt = grouped && r._rams.size > 1 ? `${Math.min(...r._rams)}–${Math.max(...r._rams)} GB` : `${r.mem.gb} GB`;
+    const stoTxt = grouped && r._n > 1 ? `${fmtTb(r._minTb * 1000)} – ${fmtTb(r._maxTb * 1000)}` : esc(r.sto.label || "?");
+    const isWatched = grouped ? watchedPlans.has(r.plan) : watchedIds.has(r.id);
+    const inNow = r._stockN > 0;
+    const seenTxt = inNow ? `<span style="color:var(--ok)">now</span>` : r._seen ? fmtAgo(r._seen) : `<span class="dim">—</span>`;
+    return `<tr>
+      <td><span class="range-tag">${esc(RANGE_LABEL[r.srv.range] || r.srv.range)}</span></td>
+      <td><b>${esc(r.srv.name)}</b>${grouped ? ` <span class="sub">${r._n} config${r._n > 1 ? "s" : ""}</span>` : ""}<div class="sub">${esc(r.plan)}${r.srv.year ? " · " + r.srv.year : ""}</div></td>
+      <td>${esc(r.srv.cpu)}${r.srv.cpus > 1 ? ` <span class="sub">×${r.srv.cpus}</span>` : ""}</td>
+      <td class="num">${r.srv.cores || "?"}/${r.srv.threads || "?"}</td>
+      <td class="num">${r.srv.ghz ? r.srv.ghz.toFixed(1) : "—"}${r.srv.boost ? `<div class="sub">${r.srv.boost.toFixed(1)}</div>` : ""}</td>
+      <td class="num">${r.srv.score ? r.srv.score.toLocaleString("en-US") : "—"}</td>
+      <td class="num">${ramTxt}<div class="sub">${esc([r.mem.type, r.mem.mhz, r.mem.ecc ? "ECC" : ""].filter(Boolean).join(" "))}</div></td>
+      <td>${stoTxt}<div class="sub">${esc(r.sto.raid || "")}${r.sys ? " · sys " + esc(r.sys.label) : ""}</div></td>
+      <td class="num" title="${r.srv.bwMax ? "up to " + fmtBw(r.srv.bwMax) : ""}">${fmtBw(r.srv.bw)}</td>
+      <td class="num" title="${r.srv.pbwMax ? "up to " + fmtBw(r.srv.pbwMax) : "no vRack"}">${fmtBw(r.srv.pbw)}</td>
+      <td class="num"><b>${grouped && r._n > 1 && p !== null ? '<span class="sub">from </span>' : ""}${fmtMoney(p)}</b> <span class="sub">${p !== null ? sym : ""}</span></td>
+      <td class="num">${su === null ? "—" : su === 0 ? '<span class="dim">0</span>' : fmtMoney(su)}</td>
+      <td class="num dim">${p !== null && r.srv.cores ? fmtMoney(p / r.srv.cores) : "—"}</td>
+      <td class="num dim">${p !== null && r.mem.gb ? fmtMoney(p / r.mem.gb) : "—"}</td>
+      <td><div class="dcs">${dcs.join("")}</div></td>
+      <td>${seenTxt}</td>
+      <td><button class="bell ${isWatched ? "on" : ""}" data-watch="${esc(grouped ? "plan:" + r.plan : "id:" + r.id)}" title="${isWatched ? "Watched (manage in Alerts)" : "Alert me when this is in stock"}" aria-label="Watch">${isWatched ? BELL_ON : BELL_OFF}</button></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="${COLS.length}" class="empty">Nothing matches these filters.</td></tr>`;
+
+  const total = state.group === "1" ? new Set(ROWS.map((r) => r.plan)).size : ROWS.length;
+  $("resultInfo").textContent = `${filtered.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${state.group === "1" ? "server models" : "configurations"}`;
+  $("pager").innerHTML = pages > 1
+    ? `<button class="btn small" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>← prev</button><span class="sub">page ${page} / ${pages}</span><button class="btn small" data-page="${page + 1}" ${page >= pages ? "disabled" : ""}>next →</button>`
+    : "";
+  writeURL();
+}
+
+// ------------------------------------------------------------------ filter UI
+function chipGroup(el, key, items) {
+  el.innerHTML = items.map(([v, label, title]) => `<button class="chip" data-v="${esc(v)}" ${title ? `title="${esc(title)}"` : ""}>${esc(label)}</button>`).join("");
+  el.onclick = (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    const set = new Set(csv(state[key]));
+    set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v);
+    state[key] = [...set].join(",");
+    state.page = 1;
+    syncFilterUI();
+    render();
+  };
+}
+function segGroup(el, get, set) {
+  el.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    set(b.dataset.v);
+  };
+  el._sync = () => el.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(get()))));
+}
+
+const INPUTS = ["q", "pmin", "pmax", "cmin", "tmin", "scmin", "gmin", "rmin", "rmax", "smin", "smax", "bw", "pbw"];
+const CHECKS = ["ecc", "group", "priced"];
+
+function buildFilterUI() {
+  const d = DATA;
+  const ranges = [...new Set(Object.values(d.servers).map((s) => s.range))].sort((a, b) => RANGE_ORDER.indexOf(a) - RANGE_ORDER.indexOf(b));
+  chipGroup($("f-range"), "range", ranges.map((r) => [r, RANGE_LABEL[r] || r]));
+  chipGroup($("f-dc"), "dc", d.datacenters.map((dc) => [dc, DC_SHORT(dc).toUpperCase(), DC_LABEL[dc]]));
+  chipGroup($("f-brand"), "brand", [...new Set(Object.values(d.servers).map((s) => s.brand).filter(Boolean))].sort().map((b) => [b, b]));
+  chipGroup($("f-st"), "st", ["NVMe", "SSD", "HDD"].map((t) => [t, t]));
+  chipGroup($("f-raid"), "raid", [...new Set(Object.values(d.storage).map((s) => s.raid).filter(Boolean))].sort().map((r) => [r, r]));
+
+  let timer;
+  for (const k of INPUTS) {
+    $("f-" + k).addEventListener("input", (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { state[k] = e.target.value.trim(); state.page = 1; render(); }, 180);
+    });
+  }
+  for (const k of CHECKS) $("f-" + k).addEventListener("change", (e) => { state[k] = e.target.checked ? "1" : ""; state.page = 1; render(); });
+
+  segGroup($("f-stock"), () => state.stock || "any", (v) => { state.stock = v; state.page = 1; syncFilterUI(); render(); });
+  $("curSeg").innerHTML = d.currencies.map((c) => `<button data-v="${c}">${c}</button>`).join("");
+  segGroup($("curSeg"), () => prefs.cur, (v) => { prefs.cur = v; savePrefs(); syncFilterUI(); render(); });
+  segGroup($("vatSeg"), () => prefs.vat, (v) => { prefs.vat = v; savePrefs(); syncFilterUI(); render(); });
+  segGroup($("modeSeg"), () => prefs.mode, (v) => { prefs.mode = +v; savePrefs(); syncFilterUI(); render(); });
+}
+
+function syncFilterUI() {
+  for (const k of INPUTS) { const el = $("f-" + k); if (document.activeElement !== el) el.value = state[k] ?? ""; }
+  for (const k of CHECKS) $("f-" + k).checked = state[k] === "1";
+  for (const [id, key] of [["f-range", "range"], ["f-dc", "dc"], ["f-brand", "brand"], ["f-st", "st"], ["f-raid", "raid"]]) {
+    const set = new Set(csv(state[key]));
+    $(id).querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(set.has(c.dataset.v))));
+  }
+  for (const id of ["f-stock", "curSeg", "vatSeg", "modeSeg"]) $(id)._sync?.();
+}
+
+// ------------------------------------------------------------------ watches
+function describe(q, pp) {
+  const parts = [];
+  if (q.id) { const r = ROWS.find((x) => x.id === q.id); parts.push(r ? `${r.srv.name}, ${r.mem.gb} GB, ${r.sto.label}` : q.id); }
+  else if (q.plan) { const s = DATA?.servers[q.plan]; parts.push(s ? `${s.name} (any config)` : q.plan); }
+  if (q.range) parts.push(csv(q.range).map((r) => RANGE_LABEL[r] || r).join("/"));
+  if (q.q) parts.push(`"${q.q}"`);
+  if (q.brand) parts.push(q.brand);
+  if (q.cmin) parts.push(`≥${q.cmin} cores`);
+  if (q.tmin) parts.push(`≥${q.tmin} threads`);
+  if (q.scmin) parts.push(`score ≥${q.scmin}`);
+  if (q.gmin) parts.push(`≥${q.gmin} GHz`);
+  if (q.rmin || q.rmax) parts.push(`RAM ${q.rmin || 0}–${q.rmax || "∞"} GB`);
+  if (q.ecc) parts.push("ECC");
+  if (q.st) parts.push(q.st.replace(/,/g, "/"));
+  if (q.raid) parts.push(q.raid.replace(/,/g, "/"));
+  if (q.smin || q.smax) parts.push(`disk ${q.smin || 0}–${q.smax || "∞"} TB`);
+  if (q.bw) parts.push(`public ≥${q.bw} Mbps`);
+  if (q.pbw) parts.push(`private ≥${q.pbw} Mbps`);
+  if (q.pmin || q.pmax) parts.push(`${q.pmin || 0}–${q.pmax || "∞"} ${pp ? pp.cur + (pp.vat === "gross" ? " gross" : "") + ["", " (12mo)", " (24mo)"][pp.mode] : ""}`);
+  parts.push(q.dc ? "in " + csv(q.dc).map((d) => DC_SHORT(d).toUpperCase()).join(", ") : "any datacenter");
+  if (q.stock === "1h") parts.push("1h delivery only");
+  return parts.join(" · ");
+}
+
+// returns Set of "rowId@dc" currently matching a watch
+function matchesOf(w) {
+  const q = { ...w.query, stock: w.query.stock === "1h" ? "1h" : "in" };
+  const f = compile(q, w.prefs || prefs);
+  const out = new Map();
+  for (const r of ROWS) {
+    if (!f.test(r)) continue;
+    for (const i of f.stockIdx(r)) out.set(r.id + "@" + DATA.datacenters[i], r);
+  }
+  return out;
+}
+
+function addWatch(query, name) {
+  const q = { ...query };
+  delete q.page;
+  if (q.stock !== "1h") q.stock = "in";
+  const w = {
+    id: Math.random().toString(36).slice(2, 10),
+    name: name || describe(q).slice(0, 80),
+    query: q,
+    prefs: { cur: prefs.cur, vat: prefs.vat, mode: prefs.mode },
+    enabled: true,
+    created: Math.floor(Date.now() / 1000),
+    known: [...matchesOf({ query: q, prefs }).keys()], // only alert on things that appear later
+    lastAlert: 0,
+  };
+  store.watches.push(w);
+  saveStore();
+  ensurePermission();
+  toast(`Watching: ${w.name}. ${w.known.length ? `${w.known.length} matching offer(s) are already in stock. You'll only be alerted about new ones.` : ""}`);
+  updateWatchCount();
+  render();
+}
+
+function evaluateWatches() {
+  if (!DATA || !store.watches.length) return;
+  if (store.seenGen === DATA.generatedAt) return; // another tab or an earlier run already handled this snapshot
+  store.seenGen = DATA.generatedAt;
+  for (const w of store.watches) {
+    const cur = matchesOf(w);
+    const known = new Set(w.known || []);
+    const fresh = [...cur.keys()].filter((k) => !known.has(k));
+    w.known = [...cur.keys()];
+    if (!w.enabled || !fresh.length) continue;
+    w.lastAlert = DATA.generatedAt;
+    const byServer = new Map();
+    for (const k of fresh) {
+      const r = cur.get(k), dc = k.slice(k.lastIndexOf("@") + 1);
+      const label = `${r.srv.name} ${r.mem.gb}GB ${r.sto.label}`;
+      if (!byServer.has(label)) byServer.set(label, new Set());
+      byServer.get(label).add(DC_SHORT(dc).toUpperCase());
+    }
+    const lines = [...byServer].map(([l, d]) => `${l}: ${[...d].join(", ")}`);
+    const body = lines.slice(0, 4).join("\n") + (lines.length > 4 ? `\n+${lines.length - 4} more` : "");
+    store.log.unshift({ t: DATA.generatedAt, w: w.name, body: lines.join("; ") });
+    notify(`In stock: ${w.name}`, body, w);
+  }
+  store.log = store.log.slice(0, 100);
+  saveStore();
+}
+
+function notify(title, body, w) {
+  toast(`<b>${esc(title)}</b><br>${esc(body).replace(/\n/g, "<br>")}`, true);
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const n = new Notification(title, { body, tag: w ? `${w.id}-${DATA.generatedAt}` : "test", icon: document.querySelector("link[rel=icon]").href });
+    n.onclick = () => { window.focus(); if (w) openWatch(w); n.close(); };
+  } catch (e) {
+    // Some mobile browsers only allow notifications via a service worker
+    navigator.serviceWorker?.ready?.then((reg) => reg.showNotification(title, { body })).catch(() => {});
+  }
+}
+
+function ensurePermission() {
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(renderWatches);
+}
+
+function openWatch(w) {
+  state = { ...DEFAULTS, ...w.query, stock: w.query.stock };
+  prefs = { ...prefs, ...(w.prefs || {}) };
+  location.hash = "";
+  showView();
+  syncFilterUI();
+  render();
+}
+
+function updateWatchCount() { $("watchCount").textContent = store.watches.filter((w) => w.enabled).length; }
+
+function renderWatches() {
+  const perm = !("Notification" in window) ? "unsupported" : Notification.permission;
+  const ps = $("permStatus");
+  ps.textContent = { granted: "allowed", denied: "blocked (allow it in your browser's site settings)", default: "not asked yet", unsupported: "not supported by this browser" }[perm];
+  ps.className = "status " + (perm === "granted" ? "ok" : perm === "default" ? "warn" : "bad");
+  $("permBtn").classList.toggle("hidden", perm !== "default");
+  $("pollSel").value = String(store.settings.poll);
+  $("pollInfo").textContent = DATA ? `data from ${new Date(DATA.generatedAt * 1000).toLocaleString()}, last check ${lastPoll ? new Date(lastPoll).toLocaleTimeString() : "—"}` : "";
+
+  $("watchBody").innerHTML = store.watches.length ? store.watches.map((w) => {
+    const n = DATA ? matchesOf(w).size : 0;
+    return `<tr data-id="${w.id}">
+      <td><input type="checkbox" data-act="toggle" ${w.enabled ? "checked" : ""} aria-label="enabled"></td>
+      <td><input class="watch-name" data-act="rename" value="${esc(w.name)}"></td>
+      <td style="white-space:normal;min-width:260px" class="sub">${esc(describe(w.query, w.prefs))}</td>
+      <td class="num">${n ? `<span style="color:var(--ok)">${n}</span>` : "0"}</td>
+      <td class="sub">${w.lastAlert ? fmtAgo(w.lastAlert) : "never"}</td>
+      <td><div class="row-flex"><button class="btn small" data-act="open">Show</button><button class="btn small danger" data-act="del">Delete</button></div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="6" class="empty">No watches yet.</td></tr>`;
+
+  $("log").innerHTML = store.log.length
+    ? store.log.map((l) => `<div><span class="sub">${new Date(l.t * 1000).toLocaleString()}</span> <b>${esc(l.w)}</b>: ${esc(l.body)}</div>`).join("")
+    : `<div class="sub" style="border:0">No alerts yet.</div>`;
+  updateWatchCount();
+}
+
+function exportWatches() {
+  const blob = new Blob([JSON.stringify({ format: "ovhstock-watches", version: 1, exported: new Date().toISOString(), settings: store.settings, watches: store.watches.map(({ known, ...w }) => w) }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ovh-stock-watches-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importWatches(file) {
+  try {
+    const j = JSON.parse(await file.text());
+    const list = Array.isArray(j) ? j : j.watches;
+    if (!Array.isArray(list)) throw new Error("no watches in file");
+    const replace = store.watches.length && confirm(`Import ${list.length} watch(es).\nOK = replace your current ${store.watches.length}, Cancel = merge.`);
+    if (replace) store.watches = [];
+    const existing = new Set(store.watches.map((w) => JSON.stringify(w.query)));
+    let added = 0;
+    for (const w of list) {
+      if (!w || typeof w.query !== "object") continue;
+      const q = {};
+      for (const k of FILTER_KEYS) if (typeof w.query[k] === "string" || typeof w.query[k] === "number") q[k] = String(w.query[k]);
+      if (existing.has(JSON.stringify(q))) continue;
+      const p = w.prefs || {};
+      store.watches.push({
+        id: Math.random().toString(36).slice(2, 10),
+        name: String(w.name || describe(q)).slice(0, 120),
+        query: q,
+        prefs: { cur: DATA.currencies.includes(p.cur) ? p.cur : prefs.cur, vat: p.vat === "gross" ? "gross" : "net", mode: [0, 1, 2].includes(+p.mode) ? +p.mode : 0 },
+        enabled: w.enabled !== false,
+        created: Math.floor(Date.now() / 1000),
+        known: DATA ? [...matchesOf({ query: q, prefs: p }).keys()] : [],
+        lastAlert: 0,
+      });
+      added++;
+    }
+    if (j.settings?.poll && [5, 10, 15, 30, 60].includes(+j.settings.poll)) store.settings.poll = +j.settings.poll;
+    saveStore();
+    renderWatches();
+    render();
+    toast(`Imported ${added} watch(es).`);
+  } catch (e) {
+    toast("Import failed: " + esc(e.message));
+  }
+}
+
+// ------------------------------------------------------------------ polling
+let lastPoll = 0, pollTimer = null;
+async function loadData(initial) {
+  const res = await fetch("data.json" + (initial ? "" : "?t=" + Date.now()), { cache: initial ? "default" : "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const d = await res.json();
+  lastPoll = Date.now();
+  if (DATA && d.generatedAt === DATA.generatedAt) return false;
+  DATA = d;
+  ROWS = expand(d);
+  return true;
+}
+function schedulePoll() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      if (await loadData(false)) { render(); evaluateWatches(); }
+      updateTimes();
+      if (!$("watchView").classList.contains("hidden")) renderWatches();
+    } catch (e) { console.warn("poll failed", e); }
+  }, store.settings.poll * 60 * 1000);
+}
+function updateTimes() {
+  if (!DATA) return;
+  const age = Date.now() / 1000 - DATA.generatedAt;
+  $("updated").textContent = `data updated ${fmtAgo(DATA.generatedAt)}` + (age > 3600 ? " (stale!)" : "");
+  $("updated").title = new Date(DATA.generatedAt * 1000).toLocaleString();
+}
+
+// ------------------------------------------------------------------ misc UI
+let toastTimer;
+function toast(html, long) {
+  const t = $("toast");
+  t.innerHTML = html;
+  t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), long ? 12000 : 5000);
+}
+function showView() {
+  const w = location.hash === "#alerts";
+  $("watchView").classList.toggle("hidden", !w);
+  $("tableView").classList.toggle("hidden", w);
+  if (w) renderWatches();
+}
+
+function wire() {
+  $("thead").addEventListener("click", (e) => {
+    const th = e.target.closest("th");
+    if (!th || COLS.find((c) => c.k === th.dataset.k)?.nosort) return;
+    const k = th.dataset.k;
+    let sorts = parseSort();
+    const i = sorts.findIndex((s) => s.k === k);
+    if (e.shiftKey) {
+      if (i >= 0) sorts[i].dir *= -1; else sorts.push({ k, dir: 1 });
+    } else {
+      sorts = [{ k, dir: i === 0 && sorts.length === 1 ? -sorts[0].dir : (["stock", "seen", "score", "cores", "ram", "storage", "bw", "pbw", "ghz"].includes(k) && i < 0 ? -1 : 1) }];
+    }
+    state.sort = sorts.map((s) => (s.dir < 0 ? "-" : "") + s.k).join(",");
+    render();
+  });
+  $("pager").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-page]");
+    if (!b) return;
+    state.page = +b.dataset.page;
+    render();
+    $("tableView").scrollIntoView();
+  });
+  $("tbody").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-watch]");
+    if (!b) return;
+    const [kind, val] = [b.dataset.watch.slice(0, b.dataset.watch.indexOf(":")), b.dataset.watch.slice(b.dataset.watch.indexOf(":") + 1)];
+    const q = { [kind]: val, stock: state.stock === "1h" ? "1h" : "in" };
+    if (state.dc) q.dc = state.dc;
+    const existing = store.watches.find((w) => w.query[kind] === val && (w.query.dc || "") === (q.dc || ""));
+    if (existing) { location.hash = "#alerts"; return; }
+    addWatch(q);
+  });
+  $("watchFilterBtn").onclick = () => {
+    const q = filterQuery();
+    const meaningful = Object.keys(q).filter((k) => k !== "stock");
+    if (!meaningful.length && !confirm("No filters set: this will alert you about ANY server coming into stock. Continue?")) return;
+    addWatch(q);
+  };
+  $("resetBtn").onclick = () => { state = { ...DEFAULTS }; syncFilterUI(); render(); };
+  $("filtersToggle").onclick = () => $("filters").classList.toggle("collapsed");
+  if (matchMedia("(min-width: 861px)").matches) $("filters").classList.remove("collapsed");
+
+  $("watchesBtn").onclick = () => { location.hash = location.hash === "#alerts" ? "" : "#alerts"; };
+  $("backBtn").onclick = () => { location.hash = ""; };
+  addEventListener("hashchange", showView);
+
+  $("permBtn").onclick = () => Notification.requestPermission().then(renderWatches);
+  $("testBtn").onclick = () => {
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(() => { renderWatches(); notify("Test notification", "Alerts are working."); });
+    else notify("Test notification", "Alerts are working.");
+  };
+  $("pollSel").onchange = (e) => { store.settings.poll = +e.target.value; saveStore(); schedulePoll(); };
+  $("exportBtn").onclick = exportWatches;
+  $("importFile").onchange = (e) => { if (e.target.files[0]) importWatches(e.target.files[0]); e.target.value = ""; };
+  $("clearLogBtn").onclick = () => { store.log = []; saveStore(); renderWatches(); };
+  $("watchBody").addEventListener("change", (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    const w = tr && store.watches.find((x) => x.id === tr.dataset.id);
+    if (!w) return;
+    if (e.target.dataset.act === "toggle") { w.enabled = e.target.checked; if (w.enabled) w.known = [...matchesOf(w).keys()]; }
+    if (e.target.dataset.act === "rename") w.name = e.target.value.trim() || describe(w.query);
+    saveStore();
+    updateWatchCount();
+  });
+  $("watchBody").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    const tr = e.target.closest("tr[data-id]");
+    const w = tr && store.watches.find((x) => x.id === tr.dataset.id);
+    if (!b || !w) return;
+    if (b.dataset.act === "open") openWatch(w);
+    if (b.dataset.act === "del" && confirm(`Delete watch "${w.name}"?`)) {
+      store.watches = store.watches.filter((x) => x !== w);
+      saveStore();
+      renderWatches();
+      render();
+    }
+  });
+  // other tabs changing watches
+  addEventListener("storage", (e) => { if (e.key === STORE_KEY) { loadStore(); updateWatchCount(); if (location.hash === "#alerts") renderWatches(); } });
+  // refresh quickly when the tab becomes visible again
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || Date.now() - lastPoll < 60_000) return;
+    try { if (await loadData(false)) { render(); evaluateWatches(); } updateTimes(); } catch {}
+  });
+  setInterval(updateTimes, 60_000);
+}
+
+(async function init() {
+  loadStore();
+  readURL();
+  wire();
+  try {
+    await loadData(true);
+  } catch (e) {
+    $("tbody").innerHTML = `<tr><td class="empty">Failed to load data.json: ${esc(e.message)}</td></tr>`;
+    return;
+  }
+  if (!DATA.currencies.includes(prefs.cur)) prefs.cur = DATA.currencies[0];
+  buildFilterUI();
+  syncFilterUI();
+  updateTimes();
+  render();
+  showView();
+  updateWatchCount();
+  evaluateWatches(); // alerts about changes since the last visit
+  schedulePoll();
+})();
+</script>
+</body>
+</html>

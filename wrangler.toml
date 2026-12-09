@@ -1,0 +1,13 @@
+name = "ovh-stock"
+account_id = "41808471c3221d715a79106b57dec21b"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+# custom_domain = true makes Cloudflare create the DNS record + certificate
+routes = [
+  { pattern = "ovh.craftum.pl", custom_domain = true }
+]
+
+# Static-assets-only Worker: serves dist/ (index.html, data.json, _headers)
+[assets]
+directory = "./dist"

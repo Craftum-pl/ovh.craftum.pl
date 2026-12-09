@@ -1,0 +1,43 @@
+name: update
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *" # every 15 min, off the :00 rush; GitHub may delay scheduled runs
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write # keepalive: re-enables this workflow so it isn't disabled after 60 days of repo inactivity
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build data.json + page
+        run: node scripts/build.mjs
+        env:
+          PREV_DATA_URL: ${{ vars.SITE_URL || 'https://ovh.craftum.pl' }}/data.json
+
+      - name: Deploy to Cloudflare Workers (static assets)
+        run: npx --yes wrangler@4.172.1 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Keepalive
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
