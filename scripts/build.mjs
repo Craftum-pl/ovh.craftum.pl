@@ -188,6 +188,15 @@ async function main() {
     return null;
   };
 
+  // Stock feed and catalog sometimes disagree on RAM speed (ram-32g-ecc-2133 vs
+  // ram-32g-ecc-2666-<plan>). Fall back to the plan's only RAM option of the same size.
+  const ramKey = (s) => { const m = s.match(/^ram-(\d+)g/); return m ? +m[1] : null; };
+  const findMemoryBySize = (plan, code) => {
+    const size = ramKey(code);
+    const opts = (plan.addonFamilies || []).find((f) => f.name === "memory")?.addons.filter((x) => ramKey(x) === size) || [];
+    return opts.length === 1 ? opts[0] : null;
+  };
+
   for (const r of avail) {
     // reference catalog for specs: first currency whose catalog knows this plan
     const ref = currencies.map((c) => cat[c]).find((c) => c.plans.has(r.planCode));
@@ -242,7 +251,15 @@ async function main() {
       let missing = false;
       for (const [fam, code] of [["memory", r.memory], ["storage", r.storage], ["system-storage", r.systemStorage]]) {
         if (!code) continue;
-        const a = findAddon(p, fam, code) || findAddon(p, null, code);
+        // 1) options listed on the plan, 2) addon priced in the catalog but not listed on the
+        //    plan (OVH sometimes drops options from the configurator while still stocking them),
+        //    also trying the base plan code for regional variants (-sgp, -syd, -mum)
+        const base = r.planCode.replace(/-(sgp|syd|mum)$/, "");
+        const alias = code === "noraid-0" ? "softraid-0disk" : null; // same thing, different name
+        const a = findAddon(p, fam, code) || findAddon(p, null, code)
+          || [`${code}-${r.planCode}`, `${code}-${base}`].find((k) => c.addons.has(k))
+          || findAddon(p, fam, alias)
+          || (fam === "memory" ? findMemoryBySize(p, code) : null);
         const addon = a && c.addons.get(a);
         if (!addon) { missing = true; break; }
         parts.push(addon.pricings);
