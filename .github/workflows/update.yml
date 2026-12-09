@@ -2,7 +2,7 @@ name: update
 
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *" # every 15 min, off the :00 rush; GitHub may delay scheduled runs
+    - cron: "*/5 * * * *" # every 5 min (GitHub minimum); scheduled runs may be delayed
   workflow_dispatch:
   push:
     branches: [main]

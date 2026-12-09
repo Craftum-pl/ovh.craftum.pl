@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>OVH Server Stock</title>
-<meta name="description" content="OVHcloud dedicated server stock and prices per datacenter, refreshed every 15 minutes. Sortable, filterable, with in-browser stock alerts.">
+<meta name="description" content="OVHcloud dedicated server stock and prices per datacenter, refreshed every 5 minutes. Sortable, filterable, with in-browser stock alerts.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='14' height='5' rx='1' fill='%233b82f6'/%3E%3Crect x='1' y='9' width='14' height='5' rx='1' fill='%233b82f6'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -222,7 +222,7 @@ td.dim { color: var(--muted); }
 
   <div class="panel">
     <h2>Notifications</h2>
-    <p>Alerts run in your browser. While this site is open in a tab (a background tab is fine), it checks for new data every few minutes and shows a system notification when something you watch comes into stock. Data refreshes every 15 minutes, so expect up to about 15–30 minutes of lag. Watches are stored only in this browser's local storage. Nothing is sent anywhere.</p>
+    <p>Alerts run in your browser. While this site is open in a tab (a background tab is fine), it checks for new data every few minutes and shows a system notification when something you watch comes into stock. Data refreshes every 5 minutes, so expect up to about 10–15 minutes of lag. Watches are stored only in this browser's local storage. Nothing is sent anywhere.</p>
     <div class="row-flex" style="margin-top:10px">
       <span>Permission: <span class="status" id="permStatus">…</span></span>
       <button class="btn primary" id="permBtn">Enable notifications</button>
@@ -288,7 +288,7 @@ let DATA = null;      // raw data.json
 let ROWS = [];        // expanded rows
 let state = {};       // filters + view (mirrors URL)
 let prefs = { cur: "PLN", vat: "net", mode: 0 };
-let store = { watches: [], settings: { poll: 10 }, log: [], seenGen: 0 };
+let store = { watches: [], settings: { poll: 5 }, log: [], seenGen: 0 };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
