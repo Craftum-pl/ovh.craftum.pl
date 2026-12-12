@@ -1,8 +1,8 @@
 name: refresh
 
 on:
-  schedule:
-    - cron: "*/6 * * * *" # every 6 min; scheduled runs may be delayed
+  #schedule:
+  #  - cron: "*/6 * * * *" # every 6 min; scheduled runs may be delayed
   workflow_dispatch:
   push:
     branches: [main]
