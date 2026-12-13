@@ -7,4 +7,4 @@ A free tool for checking OVHcloud dedicated server stock and prices: **https://o
 - Filter and sort by CPU, RAM, storage, bandwidth, price, datacenter and more
 - Subscribe to browser notifications so you hear when a server you're watching comes into stock
 
-No ads, no affiliate links, no tracking.
+No ads, no affiliate links, no tracking beyond cookie-free aggregate analytics.
