@@ -329,6 +329,7 @@ async function main() {
   const json = JSON.stringify(out);
   await writeFile(path.join(OUT_DIR, "data.json"), json);
   await copyFile(path.join(ROOT, "src", "index.html"), path.join(OUT_DIR, "index.html"));
+  await copyFile(path.join(ROOT, "src", "sw.js"), path.join(OUT_DIR, "sw.js"));
   if (existsSync(path.join(ROOT, "src", "_headers"))) await copyFile(path.join(ROOT, "src", "_headers"), path.join(OUT_DIR, "_headers"));
 
   const inStock = rows.filter((r) => /[hl7]/.test(r.a)).length;

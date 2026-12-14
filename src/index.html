@@ -118,7 +118,8 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
 .watch-name:hover, .watch-name:focus { border-color: var(--border); outline: none; }
 .log { max-height: 260px; overflow: auto; font-size: 12px; }
 .log div { padding: 3px 0; border-bottom: 1px solid var(--border); }
-.toast { position: fixed; right: 16px; bottom: 16px; background: var(--surface-2); border: 1px solid var(--primary); border-radius: 8px; padding: 10px 14px; max-width: 360px; z-index: 20; }
+#uiStatus { margin: 10px 16px 0; }
+#uiStatus:empty { display: none; }
 .hidden { display: none !important; }
 #filtersToggle { display: none; }
 
@@ -150,6 +151,7 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
   </div>
   <button class="btn" id="watchesBtn">Alerts<span class="count-pill" id="watchCount">0</span></button>
 </header>
+<div class="sub" id="uiStatus" role="status" aria-live="polite"></div>
 
 <div id="tableView" class="layout">
   <aside id="filters" class="collapsed">
@@ -283,8 +285,6 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
     <div class="log" id="log"></div>
   </div>
 </div>
-
-<div class="toast hidden" id="toast"></div>
 
 <script>
 "use strict";
@@ -767,7 +767,7 @@ function addWatch(query, name) {
   store.watches.push(w);
   saveStore();
   ensurePermission();
-  toast(`Watching: ${w.name}. ${w.known.length ? `${w.known.length} matching offer(s) are already in stock. You'll only be alerted about new ones.` : ""}`);
+  setStatus(`Watching: ${w.name}. ${w.known.length ? `${w.known.length} matching offer(s) are already in stock. You'll only be alerted about new ones.` : ""}`);
   updateWatchCount();
   render();
 }
@@ -799,20 +799,55 @@ function evaluateWatches() {
   saveStore();
 }
 
-function notify(title, body, w) {
-  toast(`<b>${esc(title)}</b><br>${esc(body).replace(/\n/g, "<br>")}`, true);
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
+let notificationRegistration = null;
+
+function setupNotifications() {
+  if (!("serviceWorker" in navigator)) return;
+  notificationRegistration = navigator.serviceWorker.register("sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .catch((e) => { console.warn("service worker registration failed", e); return null; });
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type !== "open-watch" || !e.data.watchId) return;
+    const w = store.watches.find((item) => item.id === e.data.watchId);
+    if (w) openWatch(w); else location.hash = "#alerts";
+  });
+}
+
+async function notify(title, body, w) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const options = {
+    body,
+    tag: w ? `${w.id}-${DATA.generatedAt}` : "test",
+    icon: document.querySelector("link[rel=icon]").href,
+    data: w ? { watchId: w.id } : {},
+  };
+  const registration = notificationRegistration ? await notificationRegistration : null;
+  if (registration) {
+    try {
+      await registration.showNotification(title, options);
+      return true;
+    } catch (e) {
+      console.warn("service worker notification failed", e);
+    }
+  }
   try {
-    const n = new Notification(title, { body, tag: w ? `${w.id}-${DATA.generatedAt}` : "test", icon: document.querySelector("link[rel=icon]").href });
+    const n = new Notification(title, options);
     n.onclick = () => { window.focus(); if (w) openWatch(w); n.close(); };
+    return true;
   } catch (e) {
-    // Some mobile browsers only allow notifications via a service worker
-    navigator.serviceWorker?.ready?.then((reg) => reg.showNotification(title, { body })).catch(() => {});
+    console.warn("notification failed", e);
+    return false;
   }
 }
 
-function ensurePermission() {
-  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(renderWatches);
+async function ensurePermission() {
+  if (!("Notification" in window)) return "unsupported";
+  if (Notification.permission === "default") {
+    try { await Notification.requestPermission(); }
+    catch (e) { console.warn("notification permission request failed", e); }
+  }
+  renderWatches();
+  return Notification.permission;
 }
 
 function openWatch(w) {
@@ -893,9 +928,9 @@ async function importWatches(file) {
     saveStore();
     renderWatches();
     render();
-    toast(`Imported ${added} watch(es).`);
+    setStatus(`Imported ${added} watch(es).`);
   } catch (e) {
-    toast("Import failed: " + esc(e.message));
+    setStatus("Import failed: " + e.message);
   }
 }
 
@@ -929,13 +964,8 @@ function updateTimes() {
 }
 
 // ------------------------------------------------------------------ misc UI
-let toastTimer;
-function toast(html, long) {
-  const t = $("toast");
-  t.innerHTML = html;
-  t.classList.remove("hidden");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add("hidden"), long ? 12000 : 5000);
+function setStatus(message) {
+  $("uiStatus").textContent = message;
 }
 function showView() {
   const w = location.hash === "#alerts";
@@ -990,10 +1020,16 @@ function wire() {
   $("backBtn").onclick = () => { location.hash = ""; };
   addEventListener("hashchange", showView);
 
-  $("permBtn").onclick = () => Notification.requestPermission().then(renderWatches);
-  $("testBtn").onclick = () => {
-    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(() => { renderWatches(); notify("Test notification", "Alerts are working."); });
-    else notify("Test notification", "Alerts are working.");
+  $("permBtn").onclick = async () => {
+    const permission = await ensurePermission();
+    setStatus(permission === "granted" ? "Browser notifications enabled." : "Browser notifications are not enabled.");
+  };
+  $("testBtn").onclick = async () => {
+    if (!("Notification" in window)) { setStatus("This browser does not support notifications."); return; }
+    const permission = await ensurePermission();
+    if (permission !== "granted") { setStatus("Allow browser notifications before sending a test."); return; }
+    const shown = await notify("Test notification", "Alerts are working.");
+    setStatus(shown ? "Test notification sent to your browser." : "The browser could not display the test notification.");
   };
   $("pollSel").onchange = (e) => { store.settings.poll = +e.target.value; saveStore(); schedulePoll(); };
   $("exportBtn").onclick = exportWatches;
@@ -1040,6 +1076,7 @@ function wire() {
   loadStore();
   readURL();
   wire();
+  setupNotifications();
   try {
     await loadData(true);
   } catch (e) {
